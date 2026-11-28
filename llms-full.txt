@@ -42,7 +42,9 @@ LTspice is a general-purpose SPICE simulator with built-in schematic capture and
 
 **Pitfall**: `1M` = 1 milli (1e-3), NOT 1 mega. Use `1Meg` for megaohms.
 
-**ALWAYS use `u` for micro (1e-6). NEVER use the μ symbol in schematics, netlists or code.**
+**ALWAYS use `u` for micro (1e-6). NEVER use the micro sign `µ` or the Greek letter `μ` in schematics, netlists or code.** LTspice can read `µ`, so it is valid, but it is not recommended: it is easily damaged when a file is saved or copied.
+
+**`Âµ` is NOT `µ`. When reading any schematic or netlist, check every component value for `Âµ`, `Âu` or `Î¼`.** A plain `µ` in a netlist is normal: LTspice writes `u` as `µ` there. A value such as `4.7Âµ` or `10Âµ` comes from a schematic whose `µ` was saved as UTF-8. LTspice ignores the `Âµ` and reads 4.7 or 10: the value is a million times too large, with no error and no warning. Report this before any other finding. The fix is to retype the value with `u`. See [Mis-Encoded Micro Sign](TROUBLESHOOTING-GUIDE.md#mis-encoded-micro-sign-values-a-million-times-too-large).
 
 **Do NOT edit .asc files with `replace_string_in_file`, `multi_replace_string_in_file`, `create_file`, or any other text tool that assumes UTF-8 encoding. These tools WILL corrupt µ (0xB5) and other Windows-1252 characters. .asc files are Windows-1252 encoded. Use a Python script with `encoding='latin-1'` to make modifications, or re-copy the original and apply changes programmatically. See SCHEMATIC-REFERENCE.md for details.**
 
@@ -78,7 +80,7 @@ LTspice.exe "C:\Projects\MyCircuit\filter.asc"
 | [SPICE-SYNTAX-REFERENCE.md](SPICE-SYNTAX-REFERENCE.md) | Netlist structure, encoding, multipliers, conventions |
 | [CIRCUIT-ELEMENTS-REFERENCE.md](CIRCUIT-ELEMENTS-REFERENCE.md) | Component syntax (R, L, C, V, I, D, Q, M, sources, switches) |
 | [SIMULATION-COMMANDS-REFERENCE.md](SIMULATION-COMMANDS-REFERENCE.md) | Dot commands (.tran, .ac, .dc, .meas, .step, .options, etc.) |
-| [TROUBLESHOOTING-GUIDE.md](TROUBLESHOOTING-GUIDE.md) | Convergence failures, debugging, simulator options |
+| [TROUBLESHOOTING-GUIDE.md](TROUBLESHOOTING-GUIDE.md) | Convergence failures, values a million times too large (`Âµ` in place of `µ`), debugging, simulator options |
 | [SCHEMATIC-REFERENCE.md](SCHEMATIC-REFERENCE.md) | .asc file format, schematic editing, symbols, hierarchy |
 | [WAVEFORM-VIEWER-GUIDE.md](WAVEFORM-VIEWER-GUIDE.md) | Viewing results, probing, arithmetic, FFT, export |
 | [DEVICE-MODELS-GUIDE.md](DEVICE-MODELS-GUIDE.md) | MOSFET/inductor/opamp models, third-party integration |
@@ -424,12 +426,14 @@ Or open in LTspice and press Run.
 
 ### Unit Notation
 
-**Always use `u` for micro (1e-6), never the μ symbol in netlists.**
+**Always use `u` for micro (1e-6), never the micro sign `µ` or the Greek letter `μ`, in netlists and schematics.** LTspice can read `µ`, so it is valid, but it is not recommended: it is easily damaged when a file is saved or copied.
 
 ```spice
 C1 out 0 1u        ; correct: 1 microfarad
 .tran 100u          ; correct: 100 microseconds
 ```
+
+**`Âµ` is not `µ`.** A value such as `4.7Âµ` in a schematic or netlist comes from a `µ` saved as UTF-8. LTspice reads it as 4.7, a million times too large, with no error. See [Mis-Encoded Micro Sign](TROUBLESHOOTING-GUIDE.md#mis-encoded-micro-sign-values-a-million-times-too-large).
 
 See [SPICE-SYNTAX-REFERENCE.md](SPICE-SYNTAX-REFERENCE.md) for the full multiplier table.
 
@@ -949,6 +953,10 @@ LTspice accepts three encodings:
 | UTF-16 LE | Little-endian, with or without BOM |
 | Latin-1 (ISO 8859-1) | Assumed only if file contains byte sequences invalid for UTF-8 |
 
+**These encodings apply to netlists, not to schematics.** A schematic (`.asc`) is always read as Windows-1252, and UTF-8 is not detected there. A `µ` saved as UTF-8 in a schematic reaches the netlist as `Âµ` and the value is a million times too large, with no error. See [File Encoding](SCHEMATIC-REFERENCE.md#file-encoding--critical) and [Mis-Encoded Micro Sign](TROUBLESHOOTING-GUIDE.md#mis-encoded-micro-sign-values-a-million-times-too-large).
+
+**Write `u` for micro in a netlist too.** `µ` is read correctly in a netlist in any of these encodings, so it is valid, but it is not recommended: netlist text pasted into a schematic as a directive becomes part of a Windows-1252 file, where a UTF-8 `µ` is misread. `u` is plain ASCII and is read correctly everywhere.
+
 LTspice conforms to Unicode standard version 14. Text comparison uses canonical equivalence and Unicode case folding for case insensitivity. The parser is based on grapheme clusters.
 
 ---
@@ -1027,10 +1035,11 @@ Numbers can use scientific notation (e.g., `1e12`) or engineering multipliers (e
 
 - **Suffixes are case-insensitive** (except `Meg` vs `m` — see warning below)
 - **Unrecognized letters after a number are ignored**: `10V`, `10Volts`, `10Hz` all equal `10`
+- **`Âµ` is not a multiplier**: `4.7Âµ` equals `4.7`, not 4.7 micro. `Âµ` appears where a schematic's `µ` was saved as UTF-8 — see [Mis-Encoded Micro Sign](TROUBLESHOOTING-GUIDE.md#mis-encoded-micro-sign-values-a-million-times-too-large)
 - **Common pitfall**: `1M` means 1 milliohm (1e-3), NOT 1 megaohm. Use `1Meg` for megaohms.
 - **Embedded decimal**: `6K34` means `6.34K` (works for all multipliers)
 - **No unit suffixes needed**: Just the number and multiplier (e.g., `100p` not `100pF`)
-- **Use `.options reject_number_tails`** to make LTspice report unrecognized trailing letters as syntax errors
+- **Use `.options reject_number_tails`** to make LTspice report unrecognized trailing letters as syntax errors. This also catches a mis-encoded `µ` — see [Mis-Encoded Micro Sign](TROUBLESHOOTING-GUIDE.md#mis-encoded-micro-sign-values-a-million-times-too-large)
 
 ### Pitfall Example
 
@@ -1090,6 +1099,8 @@ These options control how LTspice generates netlists from schematics:
 | Reverse comp. order | Netlist elements in reverse order from how they were added to schematic |
 | Default Devices | Include default model statements (e.g., `.model D D`) to suppress missing-model messages |
 | Default Libraries | Auto-include standard and user component libraries for all component types used |
+
+**Convert 'µ' to 'u' and the micro sign.** With this option off, the netlist shows micro as `µ`, whether the schematic says `u` or `µ`. With it on, the netlist shows `u`. The option does not repair a mis-encoded `µ`: `1Âµ` becomes `1Âu`, which is still a million times too large. See [Mis-Encoded Micro Sign](TROUBLESHOOTING-GUIDE.md#mis-encoded-micro-sign-values-a-million-times-too-large).
 
 ### Library Paths
 
@@ -2419,7 +2430,7 @@ window on the stimulus does with `nobode`, whose file ends at steady state.
 
 ```spice
 .meas TRAN vout_pp PP V(out)                  ; no range: from t=0, start-up included
-.meas TRAN ripple  PP V(out) FROM 96u TO 106u ; the 10 µs before steady state at 106.5 µs
+.meas TRAN ripple  PP V(out) FROM 96u TO 106u ; the 10 us before steady state at 106.5 us
 ```
 
 **`.meas AC` does not work on FRA results.** Every `.meas` statement in an FRA circuit is
@@ -3073,7 +3084,7 @@ Automatically included in schematics. Enables cross-probing pin currents by clic
 
 # LTspice Troubleshooting Guide
 
-Diagnosing and fixing convergence failures, performance issues, and common simulation problems.
+Diagnosing and fixing convergence failures, wrong component values, performance issues, and common simulation problems.
 
 ---
 
@@ -3113,6 +3124,16 @@ When troubleshooting LTspice issues (especially [FRA](#checking-an-fra-result), 
 - If transient: at what simulation time does failure occur?
 - Recent changes to circuit before problem appeared
 - Whether the issue is reproducible
+
+### 6. Component Values in the Netlist
+- Go to **View → SPICE Netlist** (or call `get_schematic_netlist` through MCP)
+- Read each component value as LTspice will: a number, then a multiplier from the
+  [multiplier table](SPICE-SYNTAX-REFERENCE.md#engineering-multipliers)
+- Look for `Â` in a value. `Âµ` in place of `µ` (`4.7Âµ`, `10Âµ`), or `Âu` in place of `u`,
+  means the value is a million times too large — see
+  [Mis-Encoded Micro Sign](#mis-encoded-micro-sign-values-a-million-times-too-large)
+- Do this even when the reported problem is something else, such as an output that stays near
+  0 V, an oscillation, or a circuit copied from a datasheet that does not behave like the datasheet
 
 ---
 
@@ -3471,6 +3492,85 @@ During transient analysis, press the **`0` key** to discard past waveform data a
 
 ---
 
+## Mis-Encoded Micro Sign: Values a Million Times Too Large
+
+A schematic whose micro sign `µ` was saved as UTF-8 simulates with every such value a million
+times too large. LTspice reports no error and no warning. The sign of it is `Âµ` where `µ`
+belongs: `4.7Âµ`, `10Âµ`.
+
+**`Âµ` is not `µ`.** Do not read `4.7Âµ` as 4.7 micro. LTspice reads it as 4.7.
+
+### Symptoms
+
+The simulation runs, but the circuit behaves as if each capacitor, inductor or resistor valued
+with `µ` were in whole farads, henries or ohms:
+
+- Outputs that never rise or settle within the run
+- Supply currents of amps where milliamps are expected
+- A regulator or reference held in current limit by its own output capacitor
+
+### Cause
+
+LTspice always reads a schematic (`.asc`) as Windows-1252; it does not detect UTF-8 there, as it
+does for a netlist (see [File Encoding](SCHEMATIC-REFERENCE.md#file-encoding--critical)). In a
+schematic saved as UTF-8, `µ` is the two bytes `C2 B5`, which LTspice reads as the two characters
+`Âµ`. The value `4.7µ` becomes `4.7Âµ`. `Â` is not a multiplier, and
+[unrecognized letters after a number are ignored](SPICE-SYNTAX-REFERENCE.md#important-rules), so
+the value is 4.7.
+
+The Greek letter `μ` (U+03BC), a different character from the micro sign `µ` (U+00B5), fails the
+same way: saved as UTF-8 in a schematic it reads as `Î¼`.
+
+This happens to a schematic that has been written as UTF-8 text by something other than LTspice:
+a text editor, a script, an AI tool, or a system the file was uploaded to or sent through.
+
+### How to Recognize It
+
+The netlist shows `Âµ`. Look at **View > SPICE Netlist**, or `get_schematic_netlist` through MCP:
+
+```
+C8 N002 0 10Âµ V=10 Irms=0 Rser=0.01 Lser=251p
+```
+
+`get_design_content` shows the same `Âµ` in the schematic text.
+
+Two things to keep straight when reading a netlist:
+
+- **A plain `µ` is normal.** The netlist shows micro as `µ` even when the schematic says `u`.
+  Only `µ` with `Â` in front of it is the fault.
+- **With the netlist option Convert 'µ' to 'u' turned on, the fault shows as `Âu`**
+  (`10Âu`) instead of `Âµ`. The option does not repair the value: it is still a million times
+  too large.
+
+### Confirm with reject_number_tails
+
+Add this directive and run again:
+
+```spice
+.options reject_number_tails
+```
+
+The run stops at the first mis-encoded value. The number in parentheses is the line of the
+netlist:
+
+```
+C:\path\to\circuit.net(4): Syntax error. (Note: option "reject_number_tails" is set.)
+```
+
+A correctly encoded `µ` passes this check, so a syntax error here points to a mis-encoded
+value and not to `µ` itself. `µ` is still not recommended; write `u`.
+
+### Fix
+
+Retype each affected value with `u` in place of `Âµ`: `4.7u`, `10u`. `u` is plain ASCII and
+cannot be mis-encoded. Check every value in the schematic, since each `µ` in the file is affected,
+including those inside a `SpiceLine` and in `.param` or other directives.
+
+Converting the file from UTF-8 back to Windows-1252 also repairs it, but only if nothing else in
+the file was lost on the way.
+
+---
+
 ## Sweep Directive Errors
 
 These errors are reported before the simulation starts. The run is **abandoned
@@ -3609,17 +3709,34 @@ The remainder consists of element declarations using these keywords:
 
 ### File Encoding — Critical
 
-`.asc` files use **Windows-1252 (Latin-1) encoding**, not UTF-8. The micro prefix character `µ` is stored as the single byte `0xB5`. This appears in component values like `2.2µ` (2.2 microhenries) or `22µ` (22 microfarads).
+`.asc` files use **Windows-1252 (Latin-1) encoding**, not UTF-8. The micro prefix character `µ` is stored as the single byte `0xB5`. This appears in component values like `2.2µ` (2.2 microhenries) or `22µ` (22 microfarads). `µ` is valid here but not recommended: it is the one character in a value that a UTF-8 tool can damage. Write `u` instead.
 
 **When editing `.asc` files programmatically:**
 - The file MUST be read and written as raw bytes or using Windows-1252 encoding.
-- Do NOT re-encode the file as UTF-8. This corrupts `0xB5` (µ) into the 3-byte UTF-8 replacement character `EF BF BD` (U+FFFD), which LTspice cannot parse.
+- Do NOT re-encode the file as UTF-8. LTspice always reads a schematic as Windows-1252 and does not detect UTF-8, so a `µ` written as UTF-8 is misread. There are two ways this goes wrong, and the first gives no error:
+  - **Written as UTF-8 (`C2 B5`)**: LTspice reads `Âµ`. `2.2µ` becomes `2.2Âµ`, the `Âµ` is ignored, and the value is 2.2: a million times too large. The simulation runs with no error or warning. See [Mis-Encoded Micro Sign](TROUBLESHOOTING-GUIDE.md#mis-encoded-micro-sign-values-a-million-times-too-large).
+  - **Read as UTF-8, then written back**: the byte `0xB5` is not valid UTF-8, so it is replaced by the 3-byte replacement character `EF BF BD` (U+FFFD). The simulation stops with `Unknown parameter`.
 - **Write `u` rather than `µ` in any value you author** (`2.2u`, not `2.2µ`) — unconditionally, not only when the tooling forces it. LTspice treats `u` as the micro multiplier, and an all-ASCII file cannot be corrupted this way. See [Value Notation](#value-notation).
 - Other non-ASCII bytes that may appear: `0xB0` (°) in temperature values, `0xB2` (²) in annotations.
 
 **Do NOT edit .asc files with `replace_string_in_file`, `multi_replace_string_in_file`, `create_file`, or any other text tool that assumes UTF-8 encoding. These tools WILL corrupt µ (0xB5) and other Windows-1252 characters.** Use a Python script with `encoding='latin-1'` to make modifications, or re-copy the original and apply changes programmatically.
 
 **Safe editing approach:** When modifying `.asc` files, read the file as a byte array, perform targeted byte-level replacements only in the lines being changed (using ASCII for new content), and write the byte array back unchanged otherwise. Never pass the entire file through a UTF-8 encode/decode round-trip.
+
+**How LTspice reads a micro value in a schematic**, by the way it is stored:
+
+| Stored as | Bytes | Result |
+|-----------|-------|--------|
+| `u` | `75` | Correct |
+| `µ` in Windows-1252 | `B5` | Correct |
+| `µ` in UTF-8 | `C2 B5` | Read as `Âµ`; value a million times too large, no error |
+| Greek `μ` (U+03BC) in UTF-8 | `CE BC` | Read as `Î¼`; value a million times too large, no error |
+| Replacement character U+FFFD | `EF BF BD` | Simulation stops: `Unknown parameter` |
+| Whole file UTF-8 with a byte order mark, or UTF-16 | — | Not read as a schematic: `-netlist` produces no netlist |
+
+A netlist is different: there LTspice detects UTF-8, and `µ` and Greek `μ` are both read as micro. See [Text Encoding](SPICE-SYNTAX-REFERENCE.md#text-encoding).
+
+"Correct" in this table means LTspice reads the value as micro. It does not mean `µ` is recommended. `u` is the only form that is read correctly however the file is stored, so write `u` in schematics and netlists alike.
 
 ---
 
@@ -4091,6 +4208,8 @@ A clean netlist alone is not done, and a successful simulation alone is not done
 
 The gate is written for a schematic you just produced. Auditing one you did not — a file edited by hand in the GUI, or generated earlier — is a different task: you are looking for symptoms rather than verifying your own arithmetic. Read the `.asc` and check for each of these.
 
+**Check the component values first.** Before any layout check, look through every `SYMATTR Value`, `SYMATTR SpiceLine` and directive, and through the netlist, for `Âµ` where `µ` belongs (`4.7Âµ`, `10Âµ`). In the netlist it can also appear as `Âu`. A plain `µ` in the netlist is normal. `Âµ` is not `µ`: it comes from a schematic saved as UTF-8, and LTspice reads `4.7Âµ` as 4.7, a million times too large, with no error. A schematic with this fault can pass every check in the table below. See [Mis-Encoded Micro Sign](TROUBLESHOOTING-GUIDE.md#mis-encoded-micro-sign-values-a-million-times-too-large).
+
 | Symptom | What to look for in the file |
 |---------|------------------------------|
 | Overlapping symbols | Two `SYMBOL` origins close enough that the bodies intersect, given each part's span |
@@ -4237,7 +4356,7 @@ Justification values: `Left`, `Right`, `Top`, `Bottom`, `Center`, `VLeft`, `VRig
 
 ### Value Notation
 
-**Write `u` for micro, never `µ`.** This is an authoring rule for every value you emit, not merely a workaround for UTF-8-only tooling. LTspice reads `u` and `µ` identically, but `µ` is byte `0xB5` in the Windows-1252 file and is the single most common way an `.asc` gets corrupted in an edit round-trip — see [File Encoding](#file-encoding--critical). Existing `µ` characters in a file you are editing may stay as they are; anything you write should use `u`. The same reasoning applies to `Ω`: write `1k`, not `1kΩ`.
+**Write `u` for micro, never `µ`.** This is an authoring rule for every value you emit, not merely a workaround for UTF-8-only tooling. LTspice reads `u` and `µ` identically, but `µ` is byte `0xB5` in the Windows-1252 file and is the single most common way an `.asc` gets corrupted in an edit round-trip — see [File Encoding](#file-encoding--critical). `µ` is valid but not recommended. Existing `µ` characters in a file you are editing may stay as they are, provided the file is still Windows-1252 and they have not become `Âµ` (see [Mis-Encoded Micro Sign](TROUBLESHOOTING-GUIDE.md#mis-encoded-micro-sign-values-a-million-times-too-large)); anything you write should use `u`. The same reasoning applies to `Ω`: write `1k`, not `1kΩ`.
 
 **Omit the unit suffix.** Write `1u`, not `1uF`; `10k`, not `10kΩ`; `4.7m`, not `4.7mH`. LTspice tolerates a trailing unit letter on many values, but it is redundant — the element type already determines the unit — and it becomes actively wrong when the suffix letter collides with a multiplier. `1F` reads as 1 femto, not 1 farad.
 
@@ -4251,6 +4370,8 @@ Justification values: `Left`, `Right`, `Top`, `Bottom`, `Center`, `VLeft`, `VRig
 | `K` | 1e3 | `p` | 1e-12 |
 | | | `f` | 1e-15 |
 | | | `a` | 1e-18 |
+
+**`Âµ` is not a multiplier.** LTspice ignores it, so `4.7Âµ` is 4.7, not 4.7 micro. It appears where a `µ` was saved as UTF-8. See [File Encoding](#file-encoding--critical).
 
 **`M` is milli, not mega.** Suffixes are case-insensitive, so `1M` and `1m` both mean 1e-3, and mega must be spelled `Meg`. Writing `1M` for a 1 MΩ resistor produces a 1 mΩ resistor — a factor of 10⁹ — and the simulation runs without complaint. Likewise `1Meg` for a capacitor value, not `1MEG` or `1e6` if you want the schematic to read conventionally (all three parse).
 

@@ -253,7 +253,7 @@ window on the stimulus does with `nobode`, whose file ends at steady state.
 
 ```spice
 .meas TRAN vout_pp PP V(out)                  ; no range: from t=0, start-up included
-.meas TRAN ripple  PP V(out) FROM 96u TO 106u ; the 10 µs before steady state at 106.5 µs
+.meas TRAN ripple  PP V(out) FROM 96u TO 106u ; the 10 us before steady state at 106.5 us
 ```
 
 **`.meas AC` does not work on FRA results.** Every `.meas` statement in an FRA circuit is

@@ -12,6 +12,7 @@
 - Always write micro as `u` (1e-6) — never the `µ` symbol — in netlists, schematics, and code.
 - Node `0` is always ground; `GND` is a synonym. Names are case-insensitive.
 - `.asc` schematic files are Windows-1252 encoded; edit them only with encoding-aware tools.
+- `Âµ` is not `µ`. A value such as `4.7Âµ` in a schematic or netlist comes from a `µ` saved as UTF-8; LTspice reads it as 4.7, a million times too large, with no error. Check every value for it.
 
 ## Documentation
 
@@ -22,7 +23,7 @@
 - [SPICE Syntax Reference](https://raw.githubusercontent.com/analogdevicesinc/ltspice-reference/main/ai_ref/SPICE-SYNTAX-REFERENCE.md): Netlist structure, encoding, multipliers, conventions.
 - [Circuit Elements Reference](https://raw.githubusercontent.com/analogdevicesinc/ltspice-reference/main/ai_ref/CIRCUIT-ELEMENTS-REFERENCE.md): Component syntax (R, L, C, V, I, D, Q, M, sources, switches).
 - [Simulation Commands Reference](https://raw.githubusercontent.com/analogdevicesinc/ltspice-reference/main/ai_ref/SIMULATION-COMMANDS-REFERENCE.md): Dot commands (.tran, .ac, .dc, .meas, .step, .options, etc.).
-- [Troubleshooting Guide](https://raw.githubusercontent.com/analogdevicesinc/ltspice-reference/main/ai_ref/TROUBLESHOOTING-GUIDE.md): Convergence failures, debugging, simulator options.
+- [Troubleshooting Guide](https://raw.githubusercontent.com/analogdevicesinc/ltspice-reference/main/ai_ref/TROUBLESHOOTING-GUIDE.md): Convergence failures, values a million times too large (`Âµ` in place of `µ`), debugging, simulator options.
 - [Schematic Reference](https://raw.githubusercontent.com/analogdevicesinc/ltspice-reference/main/ai_ref/SCHEMATIC-REFERENCE.md): .asc file format, schematic editing, symbols, hierarchy.
 - [Waveform Viewer Guide](https://raw.githubusercontent.com/analogdevicesinc/ltspice-reference/main/ai_ref/WAVEFORM-VIEWER-GUIDE.md): Viewing results, probing, arithmetic, FFT, export.
 - [Device Models Guide](https://raw.githubusercontent.com/analogdevicesinc/ltspice-reference/main/ai_ref/DEVICE-MODELS-GUIDE.md): MOSFET/inductor/opamp models, third-party integration.
