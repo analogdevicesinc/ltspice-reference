@@ -34,7 +34,9 @@ LTspice is a general-purpose SPICE simulator with built-in schematic capture and
 
 **Pitfall**: `1M` = 1 milli (1e-3), NOT 1 mega. Use `1Meg` for megaohms.
 
-**ALWAYS use `u` for micro (1e-6). NEVER use the μ symbol in schematics, netlists or code.**
+**ALWAYS use `u` for micro (1e-6). NEVER use the micro sign `µ` or the Greek letter `μ` in schematics, netlists or code.** LTspice can read `µ`, so it is valid, but it is not recommended: it is easily damaged when a file is saved or copied.
+
+**`Âµ` is NOT `µ`. When reading any schematic or netlist, check every component value for `Âµ`, `Âu` or `Î¼`.** A plain `µ` in a netlist is normal: LTspice writes `u` as `µ` there. A value such as `4.7Âµ` or `10Âµ` comes from a schematic whose `µ` was saved as UTF-8. LTspice ignores the `Âµ` and reads 4.7 or 10: the value is a million times too large, with no error and no warning. Report this before any other finding. The fix is to retype the value with `u`. See [Mis-Encoded Micro Sign](TROUBLESHOOTING-GUIDE.md#mis-encoded-micro-sign-values-a-million-times-too-large).
 
 **Do NOT edit .asc files with `replace_string_in_file`, `multi_replace_string_in_file`, `create_file`, or any other text tool that assumes UTF-8 encoding. These tools WILL corrupt µ (0xB5) and other Windows-1252 characters. .asc files are Windows-1252 encoded. Use a Python script with `encoding='latin-1'` to make modifications, or re-copy the original and apply changes programmatically. See SCHEMATIC-REFERENCE.md for details.**
 
@@ -70,7 +72,7 @@ LTspice.exe "C:\Projects\MyCircuit\filter.asc"
 | [SPICE-SYNTAX-REFERENCE.md](SPICE-SYNTAX-REFERENCE.md) | Netlist structure, encoding, multipliers, conventions |
 | [CIRCUIT-ELEMENTS-REFERENCE.md](CIRCUIT-ELEMENTS-REFERENCE.md) | Component syntax (R, L, C, V, I, D, Q, M, sources, switches) |
 | [SIMULATION-COMMANDS-REFERENCE.md](SIMULATION-COMMANDS-REFERENCE.md) | Dot commands (.tran, .ac, .dc, .meas, .step, .options, etc.) |
-| [TROUBLESHOOTING-GUIDE.md](TROUBLESHOOTING-GUIDE.md) | Convergence failures, debugging, simulator options |
+| [TROUBLESHOOTING-GUIDE.md](TROUBLESHOOTING-GUIDE.md) | Convergence failures, values a million times too large (`Âµ` in place of `µ`), debugging, simulator options |
 | [SCHEMATIC-REFERENCE.md](SCHEMATIC-REFERENCE.md) | .asc file format, schematic editing, symbols, hierarchy |
 | [WAVEFORM-VIEWER-GUIDE.md](WAVEFORM-VIEWER-GUIDE.md) | Viewing results, probing, arithmetic, FFT, export |
 | [DEVICE-MODELS-GUIDE.md](DEVICE-MODELS-GUIDE.md) | MOSFET/inductor/opamp models, third-party integration |

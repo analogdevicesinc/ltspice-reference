@@ -248,12 +248,14 @@ Or open in LTspice and press Run.
 
 ### Unit Notation
 
-**Always use `u` for micro (1e-6), never the μ symbol in netlists.**
+**Always use `u` for micro (1e-6), never the micro sign `µ` or the Greek letter `μ`, in netlists and schematics.** LTspice can read `µ`, so it is valid, but it is not recommended: it is easily damaged when a file is saved or copied.
 
 ```spice
 C1 out 0 1u        ; correct: 1 microfarad
 .tran 100u          ; correct: 100 microseconds
 ```
+
+**`Âµ` is not `µ`.** A value such as `4.7Âµ` in a schematic or netlist comes from a `µ` saved as UTF-8. LTspice reads it as 4.7, a million times too large, with no error. See [Mis-Encoded Micro Sign](TROUBLESHOOTING-GUIDE.md#mis-encoded-micro-sign-values-a-million-times-too-large).
 
 See [SPICE-SYNTAX-REFERENCE.md](SPICE-SYNTAX-REFERENCE.md) for the full multiplier table.
 

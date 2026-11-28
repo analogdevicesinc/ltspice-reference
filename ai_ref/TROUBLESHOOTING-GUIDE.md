@@ -1,6 +1,6 @@
 ---
 title: LTspice Troubleshooting Guide
-description: Convergence failures, debugging, and simulator options — diagnosing and fixing common simulation problems.
+description: Convergence failures, wrong component values from a mis-encoded µ, debugging, and simulator options — diagnosing and fixing common simulation problems.
 version: "26+"
 ---
 
@@ -8,7 +8,7 @@ version: "26+"
 
 # LTspice Troubleshooting Guide
 
-Diagnosing and fixing convergence failures, performance issues, and common simulation problems.
+Diagnosing and fixing convergence failures, wrong component values, performance issues, and common simulation problems.
 
 ---
 
@@ -27,8 +27,9 @@ Diagnosing and fixing convergence failures, performance issues, and common simul
 5. [Waveform Compression](#waveform-compression)
 6. [Steady-State Detection](#steady-state-detection)
 7. [Memory and Performance](#memory-and-performance)
-8. [Sweep Directive Errors](#sweep-directive-errors)
-9. [Checking an FRA Result](#checking-an-fra-result)
+8. [Mis-Encoded Micro Sign](#mis-encoded-micro-sign-values-a-million-times-too-large)
+9. [Sweep Directive Errors](#sweep-directive-errors)
+10. [Checking an FRA Result](#checking-an-fra-result)
 
 ---
 
@@ -68,6 +69,16 @@ When troubleshooting LTspice issues (especially [FRA](#checking-an-fra-result), 
 - If transient: at what simulation time does failure occur?
 - Recent changes to circuit before problem appeared
 - Whether the issue is reproducible
+
+### 6. Component Values in the Netlist
+- Go to **View → SPICE Netlist** (or call `get_schematic_netlist` through MCP)
+- Read each component value as LTspice will: a number, then a multiplier from the
+  [multiplier table](SPICE-SYNTAX-REFERENCE.md#engineering-multipliers)
+- Look for `Â` in a value. `Âµ` in place of `µ` (`4.7Âµ`, `10Âµ`), or `Âu` in place of `u`,
+  means the value is a million times too large — see
+  [Mis-Encoded Micro Sign](#mis-encoded-micro-sign-values-a-million-times-too-large)
+- Do this even when the reported problem is something else, such as an output that stays near
+  0 V, an oscillation, or a circuit copied from a datasheet that does not behave like the datasheet
 
 ---
 
@@ -423,6 +434,85 @@ If you can run Windows, you can run LTspice. Significant effort is spent minimiz
 ### Emergency: Running Out of Disk Space
 
 During transient analysis, press the **`0` key** to discard past waveform data and reset the time axis to t=0 at the current simulation time. This frees disk space immediately.
+
+---
+
+## Mis-Encoded Micro Sign: Values a Million Times Too Large
+
+A schematic whose micro sign `µ` was saved as UTF-8 simulates with every such value a million
+times too large. LTspice reports no error and no warning. The sign of it is `Âµ` where `µ`
+belongs: `4.7Âµ`, `10Âµ`.
+
+**`Âµ` is not `µ`.** Do not read `4.7Âµ` as 4.7 micro. LTspice reads it as 4.7.
+
+### Symptoms
+
+The simulation runs, but the circuit behaves as if each capacitor, inductor or resistor valued
+with `µ` were in whole farads, henries or ohms:
+
+- Outputs that never rise or settle within the run
+- Supply currents of amps where milliamps are expected
+- A regulator or reference held in current limit by its own output capacitor
+
+### Cause
+
+LTspice always reads a schematic (`.asc`) as Windows-1252; it does not detect UTF-8 there, as it
+does for a netlist (see [File Encoding](SCHEMATIC-REFERENCE.md#file-encoding--critical)). In a
+schematic saved as UTF-8, `µ` is the two bytes `C2 B5`, which LTspice reads as the two characters
+`Âµ`. The value `4.7µ` becomes `4.7Âµ`. `Â` is not a multiplier, and
+[unrecognized letters after a number are ignored](SPICE-SYNTAX-REFERENCE.md#important-rules), so
+the value is 4.7.
+
+The Greek letter `μ` (U+03BC), a different character from the micro sign `µ` (U+00B5), fails the
+same way: saved as UTF-8 in a schematic it reads as `Î¼`.
+
+This happens to a schematic that has been written as UTF-8 text by something other than LTspice:
+a text editor, a script, an AI tool, or a system the file was uploaded to or sent through.
+
+### How to Recognize It
+
+The netlist shows `Âµ`. Look at **View > SPICE Netlist**, or `get_schematic_netlist` through MCP:
+
+```
+C8 N002 0 10Âµ V=10 Irms=0 Rser=0.01 Lser=251p
+```
+
+`get_design_content` shows the same `Âµ` in the schematic text.
+
+Two things to keep straight when reading a netlist:
+
+- **A plain `µ` is normal.** The netlist shows micro as `µ` even when the schematic says `u`.
+  Only `µ` with `Â` in front of it is the fault.
+- **With the netlist option Convert 'µ' to 'u' turned on, the fault shows as `Âu`**
+  (`10Âu`) instead of `Âµ`. The option does not repair the value: it is still a million times
+  too large.
+
+### Confirm with reject_number_tails
+
+Add this directive and run again:
+
+```spice
+.options reject_number_tails
+```
+
+The run stops at the first mis-encoded value. The number in parentheses is the line of the
+netlist:
+
+```
+C:\path\to\circuit.net(4): Syntax error. (Note: option "reject_number_tails" is set.)
+```
+
+A correctly encoded `µ` passes this check, so a syntax error here points to a mis-encoded
+value and not to `µ` itself. `µ` is still not recommended; write `u`.
+
+### Fix
+
+Retype each affected value with `u` in place of `Âµ`: `4.7u`, `10u`. `u` is plain ASCII and
+cannot be mis-encoded. Check every value in the schematic, since each `µ` in the file is affected,
+including those inside a `SpiceLine` and in `.param` or other directives.
+
+Converting the file from UTF-8 back to Windows-1252 also repairs it, but only if nothing else in
+the file was lost on the way.
 
 ---
 

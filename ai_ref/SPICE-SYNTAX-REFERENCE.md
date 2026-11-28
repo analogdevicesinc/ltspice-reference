@@ -44,6 +44,10 @@ LTspice accepts three encodings:
 | UTF-16 LE | Little-endian, with or without BOM |
 | Latin-1 (ISO 8859-1) | Assumed only if file contains byte sequences invalid for UTF-8 |
 
+**These encodings apply to netlists, not to schematics.** A schematic (`.asc`) is always read as Windows-1252, and UTF-8 is not detected there. A `µ` saved as UTF-8 in a schematic reaches the netlist as `Âµ` and the value is a million times too large, with no error. See [File Encoding](SCHEMATIC-REFERENCE.md#file-encoding--critical) and [Mis-Encoded Micro Sign](TROUBLESHOOTING-GUIDE.md#mis-encoded-micro-sign-values-a-million-times-too-large).
+
+**Write `u` for micro in a netlist too.** `µ` is read correctly in a netlist in any of these encodings, so it is valid, but it is not recommended: netlist text pasted into a schematic as a directive becomes part of a Windows-1252 file, where a UTF-8 `µ` is misread. `u` is plain ASCII and is read correctly everywhere.
+
 LTspice conforms to Unicode standard version 14. Text comparison uses canonical equivalence and Unicode case folding for case insensitivity. The parser is based on grapheme clusters.
 
 ---
@@ -122,10 +126,11 @@ Numbers can use scientific notation (e.g., `1e12`) or engineering multipliers (e
 
 - **Suffixes are case-insensitive** (except `Meg` vs `m` — see warning below)
 - **Unrecognized letters after a number are ignored**: `10V`, `10Volts`, `10Hz` all equal `10`
+- **`Âµ` is not a multiplier**: `4.7Âµ` equals `4.7`, not 4.7 micro. `Âµ` appears where a schematic's `µ` was saved as UTF-8 — see [Mis-Encoded Micro Sign](TROUBLESHOOTING-GUIDE.md#mis-encoded-micro-sign-values-a-million-times-too-large)
 - **Common pitfall**: `1M` means 1 milliohm (1e-3), NOT 1 megaohm. Use `1Meg` for megaohms.
 - **Embedded decimal**: `6K34` means `6.34K` (works for all multipliers)
 - **No unit suffixes needed**: Just the number and multiplier (e.g., `100p` not `100pF`)
-- **Use `.options reject_number_tails`** to make LTspice report unrecognized trailing letters as syntax errors
+- **Use `.options reject_number_tails`** to make LTspice report unrecognized trailing letters as syntax errors. This also catches a mis-encoded `µ` — see [Mis-Encoded Micro Sign](TROUBLESHOOTING-GUIDE.md#mis-encoded-micro-sign-values-a-million-times-too-large)
 
 ### Pitfall Example
 
@@ -185,6 +190,8 @@ These options control how LTspice generates netlists from schematics:
 | Reverse comp. order | Netlist elements in reverse order from how they were added to schematic |
 | Default Devices | Include default model statements (e.g., `.model D D`) to suppress missing-model messages |
 | Default Libraries | Auto-include standard and user component libraries for all component types used |
+
+**Convert 'µ' to 'u' and the micro sign.** With this option off, the netlist shows micro as `µ`, whether the schematic says `u` or `µ`. With it on, the netlist shows `u`. The option does not repair a mis-encoded `µ`: `1Âµ` becomes `1Âu`, which is still a million times too large. See [Mis-Encoded Micro Sign](TROUBLESHOOTING-GUIDE.md#mis-encoded-micro-sign-values-a-million-times-too-large).
 
 ### Library Paths
 
